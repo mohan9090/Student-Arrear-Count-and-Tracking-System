@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exam Fee Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#F1F4F2; --surface:#FFFFFF; --ink:#17211E; --muted:#5A6863; --rule:#D2DAD6;
+  --accent:#1E6B52; --accent-ink:#FFFFFF; --accent-soft:#E2EEE8;
+  --warn:#8A520F; --warn-soft:#FBF0E1; --err:#A3362A; --err-soft:#FBE9E6;
+  --lit:#6B3FA0; --lit-soft:#EFE8F7;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121815; --surface:#1A221E; --ink:#E4ECE8; --muted:#9AA9A3; --rule:#2E3A35;
+    --accent:#5FB894; --accent-ink:#0E1512; --accent-soft:#1F3029;
+    --warn:#E5B26B; --warn-soft:#2E2618; --err:#EE8A7C; --err-soft:#331D1A;
+    --lit:#C3A4EA; --lit-soft:#2A2235;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121815; --surface:#1A221E; --ink:#E4ECE8; --muted:#9AA9A3; --rule:#2E3A35;
+  --accent:#5FB894; --accent-ink:#0E1512; --accent-soft:#1F3029;
+  --warn:#E5B26B; --warn-soft:#2E2618; --err:#EE8A7C; --err-soft:#331D1A;
+  --lit:#C3A4EA; --lit-soft:#2A2235;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header{padding:20px clamp(16px,4vw,40px) 16px;border-bottom:1px solid var(--rule);background:var(--surface)}
+header h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+
+main{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:24px;padding:24px clamp(16px,4vw,40px) 48px;max-width:1500px;margin:0 auto;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+
+.steps{display:flex;flex-direction:column;gap:16px}
+.step{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.step h2{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:15px;font-weight:600}
+.step h2 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;flex:none}
+.step.done h2 .n{background:var(--accent);color:var(--accent-ink)}
+.step.locked{opacity:.55}
+.step.locked .body{pointer-events:none}
+
+label.field{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.drop{display:block;border:1.5px dashed var(--rule);border-radius:8px;padding:14px;text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop strong{display:block;font-weight:600}
+.drop span{font-size:13px;color:var(--muted)}
+.drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.filelist{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.filelist li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--rule)}
+.filelist li:last-child{border-bottom:0}
+.filelist .ok{color:var(--accent)} .filelist .bad{color:var(--err)}
+
+.msg{margin-top:10px;padding:8px 10px;border-radius:6px;font-size:13px}
+.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg.err{background:var(--err-soft);color:var(--err)}
+.msg.info{background:var(--accent-soft);color:var(--ink)}
+
+.year{border-top:1px solid var(--rule);padding-top:12px;margin-top:12px}
+.year:first-child{border-top:0;padding-top:0;margin-top:0}
+.year h3{margin:0;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.year h3 small{font-weight:500;color:var(--muted)}
+.year .hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.subj{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:5px 0;font-size:13.5px;cursor:pointer}
+.subj input{margin-top:3px;accent-color:var(--accent)}
+.subj .code{font-weight:600;margin-right:6px}
+.subj.off .txt{color:var(--muted);text-decoration:line-through}
+.tag{font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:10px;background:var(--bg);color:var(--muted);white-space:nowrap}
+.tag.lit{background:var(--lit-soft);color:var(--lit)}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule);border-radius:7px;overflow:hidden;background:var(--bg)}
+.seg label{position:relative;text-align:center;padding:8px 6px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
+.seg label+label{border-left:1px solid var(--rule)}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-3px}
+.tag.none{font-weight:500;font-style:italic}
+details.settings{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px 18px}
+details.settings summary{cursor:pointer;font-weight:600;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.yrtable{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+.yrtable th{text-align:left;font-weight:500;color:var(--muted);padding:2px 4px}
+.yrtable td{padding:2px 4px}
+.btn-link{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px;text-decoration:underline}
+
+.results{background:var(--surface);border:1px solid var(--rule);border-radius:10px;min-width:0}
+.results-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--rule)}
+.results-head h2{margin:0;font-size:17px;font-weight:600}
+.results-head p{margin:0;color:var(--muted);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:0;border-radius:7px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.tabs{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--rule);overflow-x:auto}
+.tab{padding:8px 12px;border:0;border-bottom:2.5px solid transparent;background:none;cursor:pointer;font-weight:500;color:var(--muted);white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tab .count{font-size:12px;color:var(--muted);margin-left:4px}
+.ledger-wrap{overflow-x:auto}
+table.ledger{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
+.ledger th{position:sticky;top:0;background:var(--surface);text-align:right;font-weight:600;font-size:12.5px;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:bottom;line-height:1.3}
+.ledger td{padding:7px 12px;text-align:right;border-bottom:1px solid var(--rule)}
+.ledger th.l,.ledger td.l{text-align:left}
+.ledger tr.arrears td.arr{color:var(--warn);font-weight:600}
+.ledger tfoot td{font-weight:700;border-bottom:3px double var(--ink);border-top:1px solid var(--ink)}
+.ledger td.amt{font-weight:600}
+.arrlist{font-size:12px;color:var(--muted);font-weight:400}
+.empty{padding:56px 24px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.grand{display:flex;flex-wrap:wrap;gap:8px 28px;padding:14px 18px;border-top:1px solid var(--rule);font-size:14px}
+.grand b{font-size:18px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Exam fee calculator</h1>
+  <p id="collegeLine">Dhanalakshmi College of Engineering, R2021 regulation</p>
+</header>
+
+<main>
+  <div class="steps">
+    <section class="step" id="s1">
+      <h2><span class="n">1</span>Syllabus file</h2>
+      <div class="body">
+        <label class="drop" id="dropSyl">
+          <input type="file" id="fileSyl" accept=".xlsx">
+          <strong>Choose the subject details Excel</strong>
+          <span>R2021___R2025_Subject_Details.xlsx</span>
+        </label>
+        <ul class="filelist" id="sylList"></ul>
+        <div id="sylMsg"></div>
+      </div>
+    </section>
+
+    <section class="step locked" id="s2">
+      <h2><span class="n">2</span>Regulation and department</h2>
+      <div class="body">
+        <div class="seg" role="radiogroup" aria-label="Regulation" id="regSeg"></div>
+        <label class="field" for="dept">Syllabus sheet</label>
+        <select id="dept"></select>
+        <label class="field" for="deptTitle">Department name on the sheet</label>
+        <input type="text" id="deptTitle">
+      </div>
+    </section>
+
+    <section class="step locked" id="s3">
+      <h2><span class="n">3</span>Result PDFs</h2>
+      <div class="body">
+        <label class="drop" id="dropPdf">
+          <input type="file" id="filePdf" accept=".pdf" multiple>
+          <strong>Choose the result PDF files</strong>
+          <span id="pdfHint">Add every result PDF, they are combined</span>
+        </label>
+        <ul class="filelist" id="pdfList"></ul>
+        <div id="pdfMsg"></div>
+      </div>
+    </section>
+
+    <section class="step locked" id="s4">
+      <h2><span class="n">4</span>Current subjects</h2>
+      <div class="body" id="subjBox">
+        <p class="hint" style="margin:0;color:var(--muted);font-size:13px">Choose a department to see its subjects.</p>
+      </div>
+    </section>
+
+    <details class="settings" id="settings">
+      <summary>Fee and register number settings</summary>
+      <label class="field" for="college">College name</label>
+      <input type="text" id="college">
+      <label class="field" for="fee">Amount per subject (Rs.)</label>
+      <input type="number" id="fee" min="0" step="50">
+      <label class="field" for="fail">Grades counted as arrear</label>
+      <input type="text" id="fail">
+      <label class="field" id="yrLabel">Year groups by register number</label>
+      <table class="yrtable">
+        <thead><tr><th>Starts with</th><th>Group</th><th>Semester</th></tr></thead>
+        <tbody id="yrBody"></tbody>
+      </table>
+      <p style="font-size:12.5px;color:var(--muted);margin:8px 0 4px">Leave semester blank for passed-out students (arrear fee only). LIT subjects count as 2 papers; subjects with course type "-" have no exam fee.</p>
+      <button type="button" class="btn-link" id="resetSettings">Restore default settings</button>
+    </details>
+  </div>
+
+  <section class="results" aria-labelledby="resTitle">
+    <div class="results-head">
+      <div>
+        <h2 id="resTitle">Fee details</h2>
+        <p id="resSub">Add the syllabus and result files to see each student's fee.</p>
+      </div>
+      <button class="btn" id="download" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m0 0L4.5 6.5M8 10l3.5-3.5M2 12.5V15h12v-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download Excel
+      </button>
+    </div>
+    <div class="tabs" role="tablist" id="tabs" hidden></div>
+    <div id="panel">
+      <div class="empty"><strong>No fee sheet yet</strong>Start with step 1 on the left.</div>
+    </div>
+    <div class="grand" id="grand" hidden></div>
+    <div id="dlMsg" aria-live="polite" style="padding:0 18px 12px"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/* ===== Exam fee core: zip, xlsx read/write, result parsing, fee calculation ===== */
+const Core = (() => {
+  const CODE_RE = /^[A-Z]{2,4}\d{2,4}[A-Z]?\d{0,3}$/;
+  const CODE_SRC = "[A-Z]{2,4}\\d{2,4}[A-Z]?\\d{0,3}";
+  const PASS = new Set(["O", "A+", "A", "B+", "B", "C", "P", "E"]);
+  const REG_RE = /^\d{12}$/;
+  const GRADES = new Set(["O", "A+", "A", "B+", "B", "C", "P", "U", "RA", "AB", "UA", "F", "W", "SA", "WH", "E"]);
+
+  /* ---------- zip read ---------- */
+  async function inflateRaw(bytes) {
+    const ds = new DecompressionStream("deflate-raw");
+    const stream = new Blob([bytes]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function readZip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("This file is not a valid .xlsx file.");
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = {};
+    const dec = new TextDecoder();
+    for (let n = 0; n < count; n++) {
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      const lnl = dv.getUint16(off + 26, true), lel = dv.getUint16(off + 28, true);
+      const start = off + 30 + lnl + lel;
+      files[name] = { method, data: u8.subarray(start, start + csize) };
+      p += 46 + nlen + elen + clen;
+    }
+    return async (name) => {
+      const f = files[name];
+      if (!f) return null;
+      const raw = f.method === 0 ? f.data : await inflateRaw(f.data);
+      return dec.decode(raw);
+    };
+  }
+
+  /* ---------- xlsx read ---------- */
+  const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d)).replace(/&amp;/g, "&");
+  const texts = (xml) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unesc(m[1])).join("");
+  const colIndex = (ref) => {
+    let n = 0;
+    for (const ch of ref.replace(/\d+/g, "")) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  };
+
+  async function readXlsx(buf) {
+    const get = await readZip(buf);
+    const wbXml = await get("xl/workbook.xml");
+    if (!wbXml) throw new Error("This file is not a valid .xlsx file.");
+    const relsXml = (await get("xl/_rels/workbook.xml.rels")) || "";
+    const rels = {};
+    for (const m of relsXml.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+      const id = /Id="([^"]+)"/.exec(m[1]), tg = /Target="([^"]+)"/.exec(m[1]);
+      if (id && tg) rels[id[1]] = tg[1].replace(/^\/?xl\//, "").replace(/^\//, "");
+    }
+    const ssXml = (await get("xl/sharedStrings.xml")) || "";
+    const shared = [...ssXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]));
+    const sheets = {}, names = [];
+    for (const m of wbXml.matchAll(/<sheet\b([^>]*)\/?>/g)) {
+      const name = unesc(/name="([^"]+)"/.exec(m[1])[1]);
+      const rid = /r:id="([^"]+)"/.exec(m[1]) || /id="([^"]+)"/.exec(m[1]);
+      const xml = await get("xl/" + rels[rid[1]]);
+      if (!xml) continue;
+      const rows = [];
+      for (const c of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const ref = /r="([A-Z]+)(\d+)"/.exec(c[1]);
+        if (!ref || !c[2]) continue;
+        const t = (/\st="([^"]+)"/.exec(c[1]) || [])[1];
+        const v = /<v>([\s\S]*?)<\/v>/.exec(c[2]);
+        let val = null;
+        if (t === "s" && v) val = shared[+v[1]];
+        else if (t === "inlineStr") val = texts(c[2]);
+        else if (v) val = t === "str" || t === "e" ? unesc(v[1]) : (isNaN(+v[1]) ? unesc(v[1]) : +v[1]);
+        const r = +ref[2] - 1;
+        (rows[r] = rows[r] || [])[colIndex(ref[1])] = val;
+      }
+      sheets[name] = rows.filter(Boolean);
+      names.push(name);
+    }
+    return { names, sheets };
+  }
+
+  /* ---------- syllabus ---------- */
+  const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  const sheetMatches = (name, tags) => tags.some((t) => new RegExp("(^|\\s)" + t + "$", "i").test(name.trim()));
+  function loadSyllabus(book, deptSheet, tags) {
+    const all = {}, bySem = {};
+    const order = [deptSheet, ...book.names.filter((n) => n !== deptSheet && sheetMatches(n, tags))];
+    for (const sheet of order) {
+      (book.sheets[sheet] || []).forEach((row, ri) => {
+        const codes = clean(row[2]).split(/[\/,\s]+/).filter((c) => CODE_RE.test(c));
+        const name = clean(row[3]);
+        const sem = parseInt(row[1], 10);
+        const rawType = clean(row[4]).toUpperCase();
+        const type = rawType || "T";
+        // code-less rows count only if they are a real subject line (semester + name + type)
+        if (!codes.length && (isNaN(sem) || !name || !rawType || /^S\.?NO/i.test(clean(row[0])))) return;
+        if (!codes.length && /course|semester|name/i.test(name) && !/\d|-|skill/i.test(name)) return;
+        for (const c of codes) if (!all[c]) all[c] = { name, type };
+        if (sheet === deptSheet && !isNaN(sem)) {
+          (bySem[sem] = bySem[sem] || []).push({
+            key: codes[0] || `NOCODE-${sem}-${ri}`, code: codes.join(" / ") || "No code", name, type,
+          });
+        }
+      });
+    }
+    return { all, bySem };
+  }
+  // LIT = 2 papers, T / L = 1, "-" (no end-semester exam) = 0
+  const paperCount = (type) => (type === "LIT" ? 2 : type === "-" ? 0 : 1);
+
+  /* ---------- result PDF ---------- */
+  // pages: [{ words: [{text, x0, x1, top}] }]
+  async function pdfToPages(pdf) {
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const h = page.getViewport({ scale: 1 }).height;
+      const tc = await page.getTextContent();
+      const words = [];
+      for (const it of tc.items) {
+        const str = it.str || "";
+        if (!str.trim()) continue;
+        const x = it.transform[4], top = h - it.transform[5];
+        const per = str.length ? (it.width || 0) / str.length : 0;
+        for (const m of str.matchAll(/\S+/g)) {
+          words.push({ text: m[0], x0: x + m.index * per, x1: x + (m.index + m[0].length) * per, top });
+        }
+      }
+      pages.push({ words });
+    }
+    return pages;
+  }
+
+  function toLines(words, tol = 3) {
+    const sorted = [...words].sort((a, b) => a.top - b.top || a.x0 - b.x0);
+    const lines = [];
+    for (const w of sorted) {
+      const last = lines[lines.length - 1];
+      if (last && Math.abs(last[0].top - w.top) <= tol) last.push(w);
+      else lines.push([w]);
+    }
+    return lines.map((l) => l.sort((a, b) => a.x0 - b.x0));
+  }
+
+  function parseColumns(pages) {
+    const students = new Map();
+    let header = null;
+    for (const page of pages) {
+      for (const line of toLines(page.words)) {
+        const t = line.map((w) => w.text);
+        const codes = line.filter((w) => CODE_RE.test(w.text)).map((w) => [(w.x0 + w.x1) / 2, w.text]);
+        if (codes.length >= 2 && !t.some((x) => REG_RE.test(x))) { header = codes; continue; }
+        const ri = t.findIndex((x) => REG_RE.test(x));
+        if (ri < 0 || !header) continue;
+        const firstX = Math.min(...header.map((h) => h[0]));
+        let gap = 40;
+        for (let i = 1; i < header.length; i++) gap = Math.min(gap, header[i][0] - header[i - 1][0]);
+        const name = [], grades = {};
+        for (const w of line.slice(ri + 1)) {
+          const xc = (w.x0 + w.x1) / 2, g = w.text.toUpperCase();
+          if (xc < firstX - gap / 2) name.push(w.text);
+          else if (GRADES.has(g)) {
+            let best = header[0];
+            for (const h of header) if (Math.abs(h[0] - xc) < Math.abs(best[0] - xc)) best = h;
+            grades[best[1]] = g;
+          }
+        }
+        const st = students.get(t[ri]) || { name: name.join(" "), grades: {} };
+        if (!st.name) st.name = name.join(" ");
+        Object.assign(st.grades, grades);
+        students.set(t[ri], st);
+      }
+    }
+    return students;
+  }
+
+  function parseText(pages) {
+    const students = new Map();
+    const pair = new RegExp("(" + CODE_SRC + ")\\s*[:\\-]?\\s*(O|A\\+|A|B\\+|B|C|P|U|RA|AB|UA|F|W|SA|WH|E)(?=\\s|$)", "g");
+    let cur = null;
+    for (const page of pages) {
+      for (const line of toLines(page.words)) {
+        const text = line.map((w) => w.text).join(" ");
+        const m = /\b(\d{12})\b/.exec(text);
+        if (m) {
+          cur = m[1];
+          const name = text.slice(m.index + 12).split(new RegExp("\\b" + CODE_SRC))[0].replace(/^[\s:|-]+|[\s:|-]+$/g, "");
+          if (!students.has(cur)) students.set(cur, { name, grades: {} });
+        }
+        if (cur) for (const p of text.matchAll(pair)) students.get(cur).grades[p[1]] = p[2];
+      }
+    }
+    return students;
+  }
+
+  function parseResult(pages) {
+    let s = parseColumns(pages);
+    if (![...s.values()].some((x) => Object.keys(x.grades).length)) {
+      const t = parseText(pages);
+      if (t.size) s = t;
+    }
+    return s;
+  }
+
+  function mergeStudents(target, src) {
+    for (const [reg, st] of src) {
+      const old = target.get(reg) || { name: st.name, grades: {} };
+      if (!old.name) old.name = st.name;
+      for (const [code, g] of Object.entries(st.grades)) {
+        // two PDFs (e.g. sem I and sem II): a pass in either one means the subject is cleared
+        if (!old.grades[code] || PASS.has(g) || !PASS.has(old.grades[code])) old.grades[code] = PASS.has(old.grades[code]) ? old.grades[code] : g;
+      }
+      target.set(reg, old);
+    }
+  }
+
+  /* ---------- fees ---------- */
+  function calculate(regnos, students, all, subjects, year, fee, failSet) {
+    const current = subjects.reduce((a, s) => a + paperCount(s.type), 0);
+    const rows = [], arrears = [];
+    for (const reg of [...regnos].sort()) {
+      const st = students.get(reg);
+      let arr = 0;
+      for (const [code, g] of Object.entries(st.grades)) {
+        if (!failSet.has(g)) continue;
+        const info = all[code] || { name: "Not in syllabus", type: "T" };
+        if (!paperCount(info.type)) continue;
+        arr += paperCount(info.type);
+        arrears.push({ year, reg, studentName: st.name, code, name: info.name, type: info.type, count: paperCount(info.type), grade: g });
+      }
+      rows.push({
+        reg, name: st.name, current, arrear: arr,
+        currentAmt: current * fee, arrearAmt: arr * fee,
+        totalSubject: current + arr, totalAmt: (current + arr) * fee,
+      });
+    }
+    return { rows, arrears };
+  }
+
+  /* ---------- xlsx write ---------- */
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return (u8) => { let c = 0xffffffff; for (const b of u8) c = t[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  })();
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let off = 0;
+    for (const [name, text] of files) {
+      const nb = enc.encode(name), data = enc.encode(text), crc = CRC(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true);
+      lh.setUint16(26, nb.length, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true);
+      ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+      parts.push(new Uint8Array(lh.buffer), nb, data);
+      central.push(new Uint8Array(ch.buffer), nb);
+      off += 30 + nb.length + data.length;
+    }
+    const csize = central.reduce((a, b) => a + b.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)],
+      { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const colL = (i) => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  // style ids: 1 title16, 2 title14, 3 header, 4 body center, 5 body left, 6 regno, 7 total, 8 note
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="5"><font><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="16"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><i/><sz val="9"/><name val="Times New Roman"/></font></fonts>
+<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="9">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+  // sheet: {name, widths[], rows:[{h?, cells:[[value, style]]}], merges:[], freeze?: "D5", landscape}
+  function sheetXml(sh) {
+    const ncols = sh.widths.length;
+    let data = "";
+    sh.rows.forEach((row, r) => {
+      if (!row) return;
+      let cells = "";
+      row.cells.forEach((c, i) => {
+        if (!c) return;
+        const [v, s] = c, ref = colL(i) + (r + 1);
+        if (v === null || v === undefined || v === "") cells += `<c r="${ref}" s="${s}"/>`;
+        else if (typeof v === "number") cells += `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+        else cells += `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+      });
+      data += `<row r="${r + 1}"${row.h ? ` ht="${row.h}" customHeight="1"` : ""}>${cells}</row>`;
+    });
+    const pane = sh.freeze
+      ? `<pane xSplit="${colIndex(sh.freeze)}" ySplit="${+sh.freeze.replace(/\D/g, "") - 1}" topLeftCell="${sh.freeze}" activePane="bottomRight" state="frozen"/>`
+      : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:${colL(ncols - 1)}${Math.max(1, sh.rows.length)}"/>
+<sheetViews><sheetView workbookViewId="0">${pane}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols>${sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${data}</sheetData>
+${sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+  }
+
+  function buildWorkbook(sheets) {
+    const n = sheets.length;
+    const files = [
+      ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+      ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", STYLES],
+      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
+    ];
+    return zip(files);
+  }
+
+  const HEADERS = ["S. No.", "Register No", "Student Name", "Current Paper Count", "Arrear Paper Count",
+    "Amount per Subject", "Current Paper Amount", "Arrear Paper Amount", "Total Subject", "Total Amount", "Signature"];
+
+  function feeSheet({ sheetName, college, deptTitle, heading, rows, subjects, fee }) {
+    const N = HEADERS.length, out = [];
+    [[college, 1], [deptTitle, 2], [heading, 2]].forEach(([t, s]) => out.push({ h: s === 1 ? 24 : 21, cells: [[t, s], ...Array(N - 1).fill(["", s])] }));
+    out.push({ h: 45, cells: HEADERS.map((h) => [h, 3]) });
+    rows.forEach((d, i) => out.push({ cells: [
+      [i + 1, 4], [+d.reg, 6], [d.name, 5], [d.current, 4], [d.arrear, 4], [fee, 4],
+      [d.currentAmt, 4], [d.arrearAmt, 4], [d.totalSubject, 4], [d.totalAmt, 4], ["", 4]] }));
+    const sum = (k) => rows.reduce((a, d) => a + d[k], 0);
+    const tr = out.length + 1;
+    out.push({ cells: [["Total Amount", 7], ["", 7], ["", 7], [sum("current"), 7], [sum("arrear"), 7], ["", 7],
+      [sum("currentAmt"), 7], [sum("arrearAmt"), 7], [sum("totalSubject"), 7], [sum("totalAmt"), 7], ["", 7]] });
+    out.push(null);
+    out.push({ cells: [[subjects.length ? "Current subjects: " + subjects.filter((s) => paperCount(s.type)).map((s) => `${s.code === "No code" ? s.name : s.code} (${s.type})`).join(", ")
+      : "Passed out students: arrear subjects only, no current subjects.", 8]] });
+    out.push({ cells: [[`LIT subject = 2 papers (2 x Rs.${fee} = Rs.${2 * fee}). Total Subject = Current + Arrear papers. Total Amount = Current Paper Amount + Arrear Paper Amount.`, 8]] });
+    return {
+      name: sheetName, rows: out, freeze: "D5",
+      widths: [7, 16, 28, 11, 11, 11, 12, 12, 10, 12, 16],
+      merges: ["A1:K1", "A2:K2", "A3:K3", `A${tr}:C${tr}`],
+    };
+  }
+
+  function arrearSheet(arrears, fee) {
+    const heads = ["S. No.", "Year", "Register No", "Student Name", "Subject Code", "Subject Name", "Course Type", "Paper Count", "Grade", "Amount"];
+    const rows = [{ h: 30, cells: heads.map((h) => [h, 3]) }];
+    arrears.forEach((a, i) => rows.push({ cells: [[i + 1, 4], [a.year, 4], [+a.reg, 6], [a.studentName, 5], [a.code, 4],
+      [a.name, 5], [a.type, 4], [a.count, 4], [a.grade, 4], [a.count * fee, 4]] }));
+    if (!arrears.length) rows.push({ cells: [["No arrears found in the result PDF.", 5]] });
+    return { name: "Arrear Details", rows, merges: [], freeze: "A2", widths: [7, 11, 16, 26, 13, 44, 11, 11, 8, 10] };
+  }
+
+  return { CODE_RE, sheetMatches, readXlsx, loadSyllabus, paperCount, pdfToPages, parseResult, mergeStudents, calculate,
+    buildWorkbook, feeSheet, arrearSheet };
+})();
+
+
+</script>
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+const money = (n) => "Rs." + Number(n).toLocaleString("en-IN");
+const DEPT = {
+  "CSE": ["CSE", "DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING"],
+  "ECE": ["ECE", "DEPARTMENT OF ELECTRONICS AND COMMUNICATION ENGINEERING"],
+  "EEE": ["EEE", "DEPARTMENT OF ELECTRICAL AND ELECTRONICS ENGINEERING"],
+  "MECH": ["MECH", "DEPARTMENT OF MECHANICAL ENGINEERING"],
+  "AI&DS": ["AI&DS", "DEPARTMENT OF ARTIFICIAL INTELLIGENCE AND DATA SCIENCE"],
+  "IT": ["IT", "DEPARTMENT OF INFORMATION TECHNOLOGY"],
+  "AI&ML": ["AI&ML", "DEPARTMENT OF ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING"],
+  "CYBER": ["CYBER", "DEPARTMENT OF CYBER SECURITY"],
+};
+const DEFAULTS = {
+  college: "DHANALAKSHMI COLLEGE OF ENGINEERING", fee: 500,
+  fail: "U, RA, AB, UA, F, W, SA, WH",
+  regulation: "R21",
+  profiles: {
+    R21: { label: "R2021", tags: ["R21"],
+      years: [["410724", "III YEAR", "5"], ["410723", "IV YEAR", "7"], ["410722", "PASSED OUT", ""]] },
+    R25: { label: "R2025", tags: ["R25", "R2025"],
+      years: [["410725", "II YEAR", "3"]] },
+  },
+};
+const prof = () => settings.profiles[settings.regulation];
+let settings = loadSettings();
+const state = { book: null, syl: null, students: new Map(), pdfs: [], off: {}, groups: [], active: 0 };
+
+function loadSettings() {
+  const d = JSON.parse(JSON.stringify(DEFAULTS));
+  try {
+    const s = JSON.parse(localStorage.getItem("examfee.settings") || "null");
+    if (s && s.profiles && s.profiles.R21 && s.profiles.R25) return s;
+    if (s) { // settings saved by the earlier R2021-only version
+      d.college = s.college || d.college; d.fee = s.fee ?? d.fee; d.fail = s.fail || d.fail;
+      if (Array.isArray(s.years)) d.profiles.R21.years = s.years;
+    }
+  } catch (e) {}
+  return d;
+}
+function saveSettings() { try { localStorage.setItem("examfee.settings", JSON.stringify(settings)); } catch (e) {} }
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+const msg = (box, kind, text) => { $(box).replaceChildren(text ? el("div", { class: "msg " + kind }, text) : ""); };
+
+/* ---------- settings UI ---------- */
+function renderSettings() {
+  $("college").value = settings.college; $("fee").value = settings.fee; $("fail").value = settings.fail;
+  updateCollegeLine();
+  $("yrLabel").textContent = `Year groups for ${prof().label}, by register number`;
+  $("regSeg").replaceChildren(...Object.entries(settings.profiles).map(([k, p]) => el("label", {},
+    el("input", { type: "radio", name: "regulation", value: k, checked: k === settings.regulation,
+      onchange: () => { settings.regulation = k; saveSettings(); renderSettings(); if (state.book) fillDepartments(); refreshAll(); } }), p.label)));
+  $("pdfHint").textContent = settings.regulation === "R25"
+    ? "Add both results: semester I and semester II PDFs"
+    : "Add every result PDF, they are combined";
+  $("yrBody").replaceChildren(...prof().years.map((y, i) => el("tr", {},
+    ...y.map((v, j) => el("td", {}, el("input", { type: "text", value: v, "aria-label": ["Register number prefix", "Group name", "Semester"][j] + " " + (i + 1),
+      oninput: (e) => { prof().years[i][j] = e.target.value.trim(); saveSettings(); refreshAll(); } }))))));
+}
+function updateCollegeLine() {
+  $("collegeLine").textContent = titleCase(settings.college) + ", " + prof().label + " regulation";
+}
+const titleCase = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And|For|The)\b/g, (w) => w.toLowerCase());
+for (const id of ["college", "fee", "fail"]) {
+  $(id).addEventListener("input", (e) => {
+    settings[id] = id === "fee" ? Math.max(0, +e.target.value || 0) : e.target.value;
+    saveSettings();
+    if (id === "college") updateCollegeLine();
+    refreshAll();
+  });
+}
+$("resetSettings").onclick = () => { const r = settings.regulation; settings = JSON.parse(JSON.stringify(DEFAULTS)); settings.regulation = r; saveSettings(); renderSettings(); if (state.book) fillDepartments(); refreshAll(); };
+
+/* ---------- file inputs ---------- */
+function wireDrop(dropId, inputId, handler) {
+  const d = $(dropId), inp = $(inputId);
+  inp.addEventListener("change", () => handler([...inp.files]));
+  d.addEventListener("dragover", (e) => { e.preventDefault(); d.classList.add("over"); });
+  d.addEventListener("dragleave", () => d.classList.remove("over"));
+  d.addEventListener("drop", (e) => { e.preventDefault(); d.classList.remove("over"); handler([...e.dataTransfer.files]); });
+}
+
+wireDrop("dropSyl", "fileSyl", async (files) => {
+  const f = files[0]; if (!f) return;
+  msg("sylMsg");
+  if (!/\.xlsx$/i.test(f.name)) { msg("sylMsg", "err", `${f.name} is not an .xlsx file. Choose the subject details Excel.`); return; }
+  try {
+    state.book = await Core.readXlsx(await f.arrayBuffer());
+    $("sylList").replaceChildren(el("li", {}, f.name, el("span", { class: "ok" }, state.book.names.length + " sheets")));
+    fillDepartments();
+  } catch (e) {
+    state.book = null;
+    msg("sylMsg", "err", "Could not read this Excel file. " + (e.message || ""));
+  }
+  refreshAll();
+});
+
+wireDrop("dropPdf", "filePdf", async (files) => {
+  const pdfs = files.filter((f) => /\.pdf$/i.test(f.name));
+  if (!pdfs.length) { msg("pdfMsg", "err", "Choose result files ending in .pdf."); return; }
+  msg("pdfMsg", "info", "Reading " + pdfs.length + " PDF" + (pdfs.length > 1 ? "s" : "") + "...");
+  if (!window.pdfjsLib) { msg("pdfMsg", "err", "The PDF reader did not load. Check the internet connection and reload the page."); return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  for (const f of pdfs) {
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const students = Core.parseResult(await Core.pdfToPages(pdf));
+      state.pdfs = state.pdfs.filter((p) => p.name !== f.name);
+      state.pdfs.push({ name: f.name, students });
+    } catch (e) {
+      state.pdfs.push({ name: f.name, students: new Map(), error: "could not be opened" });
+    }
+  }
+  rebuildStudents();
+  $("filePdf").value = "";
+  refreshAll();
+});
+
+function rebuildStudents() {
+  state.students = new Map();
+  for (const p of state.pdfs) Core.mergeStudents(state.students, p.students);
+  $("pdfList").replaceChildren(...state.pdfs.map((p, i) => el("li", {},
+    el("span", {}, p.name),
+    el("span", {},
+      p.error ? el("span", { class: "bad" }, p.error) :
+        p.students.size ? el("span", { class: "ok" }, p.students.size + " students") : el("span", { class: "bad" }, "no register numbers"),
+      " ", el("button", { type: "button", class: "btn-link", "aria-label": "Remove " + p.name,
+        onclick: () => { state.pdfs.splice(i, 1); rebuildStudents(); refreshAll(); } }, "Remove")))));
+  const empty = state.pdfs.filter((p) => !p.error && !p.students.size);
+  if (empty.length) msg("pdfMsg", "err", `No 12-digit register numbers found in ${empty.map((p) => p.name).join(", ")}. If it is a scanned image, ask for the text PDF from the exam portal.`);
+  else msg("pdfMsg");
+}
+
+/* ---------- department ---------- */
+function deptKey(sheet) {
+  let k = sheet.trim();
+  for (const t of prof().tags) k = k.replace(new RegExp("\\s*" + t + "$", "i"), "");
+  return k.trim().toUpperCase();
+}
+function fillDepartments() {
+  const sheets = state.book.names.filter((n) => Core.sheetMatches(n, prof().tags));
+  const prev = $("dept").value;
+  $("dept").replaceChildren(...sheets.map((n) => el("option", { value: n }, n)));
+  if (!sheets.length) { msg("sylMsg", "err", `This Excel has no ${prof().label} sheets (names ending in ${prof().tags.join(" or ")}).`); state.off = {}; return; }
+  msg("sylMsg");
+  if (sheets.includes(prev)) $("dept").value = prev;
+  onDept();
+}
+$("dept").addEventListener("change", onDept);
+$("deptTitle").addEventListener("input", () => renderResults());
+function onDept() {
+  const sheet = $("dept").value;
+  const d = DEPT[deptKey(sheet)];
+  $("deptTitle").value = d ? d[1] : "DEPARTMENT OF " + deptKey(sheet);
+  state.off = {};
+  refreshAll();
+}
+
+/* ---------- groups & subjects ---------- */
+function computeGroups() {
+  state.groups = [];
+  if (!state.book || !$("dept").value) return;
+  state.syl = Core.loadSyllabus(state.book, $("dept").value, prof().tags);
+  const fee = +settings.fee || 0;
+  const failSet = new Set(settings.fail.toUpperCase().split(/[\s,]+/).filter(Boolean));
+  const regs = [...state.students.keys()];
+  for (const [prefix, label, semRaw] of prof().years) {
+    if (!prefix) continue;
+    const sem = parseInt(semRaw, 10);
+    const passed = isNaN(sem);
+    const all = passed ? [] : (state.syl.bySem[sem] || []);
+    const offSet = state.off[sem] || new Set();
+    const subjects = all.filter((s) => !offSet.has(s.key));
+    const mine = regs.filter((r) => r.startsWith(prefix));
+    let { rows, arrears } = Core.calculate(mine, state.students, state.syl.all, subjects, label, fee, failSet);
+    if (passed) { const keep = new Set(rows.filter((r) => r.arrear > 0).map((r) => r.reg)); rows = rows.filter((r) => keep.has(r.reg)); arrears = arrears.filter((a) => keep.has(a.reg)); }
+    state.groups.push({ prefix, label, sem, passed, all, subjects, rows, arrears, studentsFound: mine.length });
+  }
+}
+
+function renderSubjects() {
+  const box = $("subjBox");
+  if (!state.syl) { box.replaceChildren(el("p", { style: "margin:0;color:var(--muted);font-size:13px" }, "Choose a department to see its subjects.")); return; }
+  const fee = +settings.fee || 0;
+  const blocks = state.groups.filter((g) => !g.passed).map((g) => {
+    const units = g.subjects.reduce((a, s) => a + Core.paperCount(s.type), 0);
+    if (!g.all.length) return el("div", { class: "year" }, el("h3", {}, `${g.label} (${ROMAN[g.sem] || g.sem} sem)`),
+      el("p", { class: "hint" }, `No semester ${g.sem} subjects in this sheet, so this group is skipped.`));
+    return el("div", { class: "year" },
+      el("h3", {}, `${g.label}, ${ROMAN[g.sem] || g.sem} semester`, el("small", {}, `${units} papers, ${money(units * fee)}`)),
+      el("p", { class: "hint" }, "Untick electives your students did not take."),
+      ...g.all.map((s) => {
+        const on = !(state.off[g.sem] && state.off[g.sem].has(s.key));
+        const id = `sub-${g.sem}-${s.key}`;
+        return el("label", { class: "subj" + (on ? "" : " off"), for: id },
+          el("input", { type: "checkbox", id, checked: on, onchange: (e) => {
+            const set = state.off[g.sem] = state.off[g.sem] || new Set();
+            e.target.checked ? set.delete(s.key) : set.add(s.key);
+            refreshAll();
+          } }),
+          el("span", { class: "txt" }, el("span", { class: "code" }, s.code), s.name),
+          Core.paperCount(s.type)
+            ? el("span", { class: "tag" + (s.type === "LIT" ? " lit" : "") }, `${s.type} ${money(Core.paperCount(s.type) * fee)}`)
+            : el("span", { class: "tag none" }, "No exam fee"));
+      }));
+  });
+  box.replaceChildren(...blocks);
+}
+
+/* ---------- results ---------- */
+function visibleGroups() { return state.groups.filter((g) => g.rows.length && (g.passed || g.all.length)); }
+
+function renderResults() {
+  const groups = visibleGroups();
+  const fee = +settings.fee || 0;
+  $("download").disabled = !groups.length;
+  if (!groups.length) {
+    $("tabs").hidden = true; $("grand").hidden = true;
+    let text = ["No fee sheet yet", "Start with step 1 on the left."];
+    if (state.book && !state.students.size) text = ["Waiting for result PDFs", "Add the result PDFs in step 3."];
+    else if (state.students.size) text = ["No students match the year groups",
+      `Register numbers in the PDFs don't start with ${prof().years.map((y) => y[0]).filter(Boolean).join(", ")} (${prof().label} groups). Check the regulation in step 2 or the settings below the steps.`];
+    $("panel").replaceChildren(el("div", { class: "empty" }, el("strong", {}, text[0]), text[1]));
+    $("resSub").textContent = "Add the syllabus and result files to see each student's fee.";
+    return;
+  }
+  state.active = Math.min(state.active, groups.length - 1);
+  $("tabs").hidden = false;
+  $("tabs").replaceChildren(...groups.map((g, i) => el("button", { class: "tab", role: "tab", "aria-selected": i === state.active ? "true" : "false",
+    onclick: () => { state.active = i; renderResults(); } }, g.passed ? g.label : `${g.label}, ${ROMAN[g.sem] || g.sem} sem`, el("span", { class: "count" }, String(g.rows.length)))));
+
+  const g = groups[state.active];
+  const arrBy = {};
+  for (const a of g.arrears) (arrBy[a.reg] = arrBy[a.reg] || []).push(a.code + (a.type === "LIT" ? " (LIT)" : ""));
+  const heads = ["S. No.", "Register No", "Student Name", "Current papers", "Arrear papers", "Per subject", "Current amount", "Arrear amount", "Total subjects", "Total amount"];
+  const sum = (k) => g.rows.reduce((a, d) => a + d[k], 0);
+  const table = el("table", { class: "ledger" },
+    el("thead", {}, el("tr", {}, ...heads.map((h, i) => el("th", { class: i === 1 || i === 2 ? "l" : "", scope: "col" }, h)))),
+    el("tbody", {}, ...g.rows.map((d, i) => el("tr", { class: d.arrear ? "arrears" : "" },
+      el("td", {}, String(i + 1)), el("td", { class: "l" }, d.reg),
+      el("td", { class: "l" }, d.name || "(name not found)", arrBy[d.reg] ? el("div", { class: "arrlist" }, "Arrears: " + arrBy[d.reg].join(", ")) : null),
+      el("td", {}, String(d.current)), el("td", { class: "arr" }, String(d.arrear)), el("td", {}, String(fee)),
+      el("td", {}, d.currentAmt.toLocaleString("en-IN")), el("td", { class: "arr" }, d.arrearAmt.toLocaleString("en-IN")),
+      el("td", {}, String(d.totalSubject)), el("td", { class: "amt" }, d.totalAmt.toLocaleString("en-IN"))))),
+    el("tfoot", {}, el("tr", {}, el("td", { class: "l", colspan: "3" }, "Total amount"),
+      el("td", {}, String(sum("current"))), el("td", {}, String(sum("arrear"))), el("td", {}, ""),
+      el("td", {}, sum("currentAmt").toLocaleString("en-IN")), el("td", {}, sum("arrearAmt").toLocaleString("en-IN")),
+      el("td", {}, String(sum("totalSubject"))), el("td", {}, sum("totalAmt").toLocaleString("en-IN")))));
+  $("panel").replaceChildren(el("div", { class: "ledger-wrap" }, table));
+
+  const allRows = groups.flatMap((x) => x.rows);
+  $("grand").hidden = false;
+  $("grand").replaceChildren(
+    el("span", {}, "Students ", el("b", {}, String(allRows.length))),
+    el("span", {}, "Arrear subjects ", el("b", {}, String(groups.reduce((a, x) => a + x.arrears.length, 0)))),
+    el("span", {}, "Fee to collect, all groups ", el("b", {}, money(allRows.reduce((a, d) => a + d.totalAmt, 0)))));
+  const skipped = [...state.students.keys()].filter((r) => !prof().years.some((y) => y[0] && r.startsWith(y[0])));
+  $("resSub").textContent = $("deptTitle").value + (skipped.length ? `. ${skipped.length} register number${skipped.length > 1 ? "s" : ""} skipped (no matching group): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "..." : ""}` : "");
+}
+
+function refreshAll() {
+  const hasBook = !!state.book && !!$("dept").value;
+  $("s1").classList.toggle("done", !!state.book);
+  $("s2").classList.toggle("locked", !state.book); $("s2").classList.toggle("done", hasBook);
+  $("s3").classList.toggle("locked", !hasBook); $("s3").classList.toggle("done", state.students.size > 0);
+  $("s4").classList.toggle("locked", !hasBook); $("s4").classList.toggle("done", hasBook && state.students.size > 0);
+  computeGroups(); renderSubjects(); renderResults();
+}
+
+/* ---------- download ---------- */
+let downloads = null;
+
+$("download").addEventListener("click", async () => {
+  const groups = visibleGroups();
+  if (!groups.length) return;
+  const fee = +settings.fee || 0;
+  const sheets = groups.map((g) => Core.feeSheet({
+    sheetName: g.passed ? `${g.label} - ARREAR` : `${g.label} - ${ROMAN[g.sem] || g.sem} SEM`,
+    college: settings.college, deptTitle: $("deptTitle").value,
+    heading: g.passed ? `${g.label} - ARREAR EXAM FEES DETAILS` : `${g.label} - ${ROMAN[g.sem] || g.sem} SEMESTER EXAM FEES DETAILS`,
+    rows: g.rows, subjects: g.subjects, fee,
+  }));
+  sheets.forEach((s) => { s.name = s.name.replace(/[\[\]:*?\/\\]/g, "-").slice(0, 31); });
+  sheets.push(Core.arrearSheet(groups.flatMap((g) => g.arrears), fee));
+  const blob = Core.buildWorkbook(sheets);
+  const key = deptKey($("dept").value).replace(/&/g, "and");
+  const filename = `Exam Fee Details - ${key} ${prof().label}.xlsx`;
+  msg("dlMsg");
+  if (downloads) {
+    try { await downloads.save({ filename, data: blob }); msg("dlMsg", "info", `Saved ${filename}.`); }
+    catch (e) {
+      if (e && e.code === "declined") return;
+      if (e && e.code === "rate_limited") { msg("dlMsg", "warn", "A save prompt is already open. Finish it, then try again."); return; }
+      msg("dlMsg", "err", "Saving files isn't available in this view. Open the page in a browser to download.");
+    }
+  } else {
+    const a = el("a", { href: URL.createObjectURL(blob), download: filename });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+});
+
+renderSettings();
+refreshAll();
+})();
+</script>
+</body>
+</html>
